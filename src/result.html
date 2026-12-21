@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>maimai B50</title>
+    <link rel="stylesheet" href="result.css" />
+  </head>
+  <body>
+    <header>
+      <p id="status" role="status"></p>
+      <div>
+        <label><span data-i18n="language"></span> <select id="language"></select></label>
+        <button id="save-json" type="button" class="secondary" data-i18n="saveJson" disabled></button>
+        <button id="save-png" type="button" data-i18n="savePng" disabled></button>
+      </div>
+    </header>
+    <ul id="warnings" hidden></ul>
+    <canvas id="canvas" hidden></canvas>
+    <script src="i18n.js"></script>
+    <script type="module" src="result.js"></script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "maimai B50 Generator",
+  "version": "0.2.0",
+  "version_name": "0.2.0-beta.1",
+  "description": "Generate a Best 50 image from your maimai DX NET scores (International and Japan).",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "host_permissions": ["https://dp4p6x0xfi5o9.cloudfront.net/maimai/*"],
+  "icons": { "16": "src/icons/16.png", "48": "src/icons/48.png", "128": "src/icons/128.png" },
+  "action": { "default_title": "maimai B50 Generator", "default_popup": "src/popup.html" },
+  "background": { "service_worker": "src/background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://maimaidx-eng.com/maimai-mobile/*", "https://maimaidx.jp/maimai-mobile/*"],
+      "js": ["src/i18n.js", "src/scraper.js", "src/content.js"]
+    }
+  ]
+}

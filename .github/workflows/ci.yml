@@ -1,0 +1,42 @@
+name: CI
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: find src tests -name '*.js' -print0 | xargs -0 -n 1 node --check
+      - name: Verify extension entry points and version
+        run: |
+          node <<'NODE'
+          const manifest = require('./manifest.json');
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const version = require('./package.json').version;
+          assert.equal(manifest.version_name ?? manifest.version, version);
+          assert.equal(manifest.version, version.split('-')[0]);
+          const files = [
+            manifest.background.service_worker,
+            ...Object.values(manifest.icons),
+            ...manifest.content_scripts.flatMap(s => s.js),
+            'src/result.html',
+          ];
+          if (manifest.action.default_popup) files.push(manifest.action.default_popup);
+          for (const file of files) assert.ok(fs.statSync(file).isFile(), file);
+          NODE
+      - run: npm test
