@@ -139,5 +139,5 @@ test('各语言文案键名与占位符一致', () => {
     }
   }
   assert.equal(translator('zh-CN')('done', { total: 1 }), '完成：计算总分 1');
-  assert.equal(translator('xx')('savePng'), 'Save image');
+  assert.equal(translator('xx')('savePng'), 'Save PNG');
 });

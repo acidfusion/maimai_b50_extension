@@ -47,6 +47,7 @@ export function buildB50(scraped, index) {
   const total = sections[0].total + sections[1].total;
 
   const warnings = [];
+  if (scraped.fallback) warnings.push({ key: scraped.fallback });
   const official = scraped.player.rating;
   if (official && official !== total) warnings.push({ key: 'warnTotal', params: { total, official } });
   const selected = sections.flatMap((s) => s.charts);

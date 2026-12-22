@@ -20,13 +20,13 @@
 
 1. 登录 maimai DX NET：[国际服](https://maimaidx-eng.com/maimai-mobile/home/)或[日服](https://maimaidx.jp/maimai-mobile/home/)。点击扩展图标也能找到这两个链接。
 2. 点击页面左下角的 **B50** 按钮。
-3. 在新打开的结果页里保存图片，或导出 JSON。
+3. 在新打开的结果页里保存 PNG 或体积更小的 JPEG、复制图片，或导出 JSON。
 
 界面和图片默认为英文，可以在结果页或扩展图标的菜单里切换成日语或简体中文。
 
 ## 工作原理
 
-1. **选曲**：账号能打开官网的“Rating 对象乐曲”页时，直接使用官网名单；打不开时（日服免费课程不含此页），读取全部五个难度的成绩，自行计算并排序。
+1. **选曲**：账号能打开官网的“Rating 对象乐曲”页时，直接使用官网名单；打不开时（日服免费课程不含此页），读取全部五个难度的成绩，自行计算并排序。结果页会注明名单来源。
 2. **FC / Sync / DX 分数**：来自各难度的成绩列表。
 3. **定数与曲绘**：官网不显示精确定数，使用 [arcade-songs](https://arcade-songs.zetaraku.dev/) 的数据，并按所在服取值。
 4. **计算**：`floor(定数 × min(达成率, 100.5%) × 系数)`，AP / AP+ 加 1。系数表见 [`src/lib/rating.js`](src/lib/rating.js)，来源为 [Gamerch Wiki](https://gamerch.com/maimai/533647)。

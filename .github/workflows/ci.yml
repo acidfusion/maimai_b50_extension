@@ -40,3 +40,16 @@ jobs:
           for (const file of files) assert.ok(fs.statSync(file).isFile(), file);
           NODE
       - run: npm test
+
+  # Downloads live song data and jackets, so a failure here can also be an outage.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: CHROME_PATH="$(command -v google-chrome)" npm run test:e2e

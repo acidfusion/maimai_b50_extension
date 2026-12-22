@@ -8,6 +8,7 @@
   const DIFFICULTIES = ['basic', 'advanced', 'expert', 'master', 'remaster']; // 下标即官网的 diff 参数
   const KIND_SELECTOR = 'img[src*="/music_dx"], img[src*="/music_standard"]';
   const REQUEST_INTERVAL_MS = 800; // 串行请求并留间隔，避免给官网造成压力
+  const RETRY_DELAY_MS = 2000;
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
   // 错误信息用文案键名表示，显示时再翻译
@@ -17,18 +18,26 @@
   const imageName = (img) =>
     img.getAttribute('src').split('?')[0].split('/').pop().replace(/\.png$/, '');
 
-  async function fetchDocument(path, signal) {
-    let response;
-    try {
-      response = await fetch(BASE + path, { credentials: 'same-origin', signal });
-    } catch {
-      // 国际服登录失效时会跳转到其他域名的登录页，被浏览器拦截后表现为网络错误
-      throw fail('errorLogin');
+  /** 读取一个页面；网络错误、超时和 5xx 会重试，登录失效或没有权限则直接失败。 */
+  async function fetchDocument(path, { timeout = 20_000, retries = 1 } = {}) {
+    for (let attempt = 0; ; attempt++) {
+      let response;
+      let html;
+      try {
+        response = await fetch(BASE + path, { credentials: 'same-origin', signal: AbortSignal.timeout(timeout) });
+        if (!(response.status >= 500)) html = await response.text();
+      } catch {
+        // 国际服登录失效时会跳转到其他域名的登录页，被浏览器拦截后也表现为网络错误
+      }
+      if (html !== undefined) {
+        if (!response.ok || !new URL(response.url).pathname.startsWith(BASE + path.split('?')[0])) {
+          throw Object.assign(fail('errorLogin'), { denied: true });
+        }
+        return new DOMParser().parseFromString(html, 'text/html');
+      }
+      if (attempt >= retries) throw fail('errorLogin');
+      await sleep(RETRY_DELAY_MS);
     }
-    if (!response.ok || !new URL(response.url).pathname.startsWith(BASE + path.split('?')[0])) {
-      throw fail('errorLogin');
-    }
-    return new DOMParser().parseFromString(await response.text(), 'text/html');
   }
 
   // DX / 标准谱图标在 form 外层，往外最多找两层。
@@ -80,26 +89,35 @@
 
   /**
    * 官网的“Rating 对象乐曲”页，依次为 新曲 / 旧曲 / 新曲候补 / 旧曲候补，只取前两段。
-   * 日服免费课程没有权限，这时返回 null。
+   * 拿不到名单时 targets 为 null；fallback 为需要告知用户的原因（文案键名），
+   * 没有权限（日服免费课程）属于正常情况，不提示。
    */
   async function fetchRatingTargets() {
     let doc;
     try {
       doc = await fetchDocument('/home/ratingTargetMusic/');
-    } catch {
-      return null; // 主页已确认登录有效，所以这里失败就是没有权限
+    } catch (error) {
+      return { targets: null, fallback: error.denied ? null : 'warnTargetsNetwork' };
     }
-    const sections = [];
-    for (const node of doc.querySelectorAll('.screw_block, form')) {
-      if (node.matches('.screw_block')) sections.push([]);
-      else if (sections.length && node.querySelector('.music_name_block')) sections.at(-1).push(node);
+    try {
+      const sections = [];
+      for (const node of doc.querySelectorAll('.screw_block, form')) {
+        if (node.matches('.screw_block')) sections.push([]);
+        else if (sections.length && node.querySelector('.music_name_block')) sections.at(-1).push(node);
+      }
+      const [newForms = [], oldForms = []] = sections;
+      if (!newForms.length && !oldForms.length) return { targets: null, fallback: null };
+      return {
+        targets: [
+          ...newForms.map((form) => ({ ...parseChart(form), isNew: true })),
+          ...oldForms.map((form) => ({ ...parseChart(form), isNew: false })),
+        ],
+        fallback: null,
+      };
+    } catch (error) {
+      console.warn('[B50] 无法解析 Rating 名单，改为自行计算', error);
+      return { targets: null, fallback: 'warnTargetsLayout' };
     }
-    const [newForms = [], oldForms = []] = sections;
-    if (!newForms.length && !oldForms.length) return null;
-    return [
-      ...newForms.map((form) => ({ ...parseChart(form), isNew: true })),
-      ...oldForms.map((form) => ({ ...parseChart(form), isNew: false })),
-    ];
   }
 
   /**
@@ -116,7 +134,7 @@
     };
     if (!player.name) throw fail('errorLogin');
 
-    const targets = await fetchRatingTargets();
+    const { targets, fallback } = await fetchRatingTargets();
     // 有官网名单时，只需要为名单涉及的难度补充 FC / Sync / DX 分数
     const needed = targets
       ? DIFFICULTIES.filter((d) => targets.some((c) => c.difficulty === d))
@@ -144,6 +162,7 @@
     return {
       region: REGIONS[location.hostname],
       source: targets ? 'official' : 'calculated',
+      fallback,
       player,
       charts,
       scrapedAt,
@@ -155,7 +174,7 @@
     await sleep(REQUEST_INTERVAL_MS);
     try {
       const path = '/record/musicDetail/?' + new URLSearchParams({ idx });
-      const doc = await fetchDocument(path, AbortSignal.timeout(6000));
+      const doc = await fetchDocument(path, { timeout: 6000, retries: 0 });
       const src = doc.querySelector('img[src*="/Music/" i]')?.getAttribute('src');
       return src?.split(/[?#]/)[0].split('/').pop() ?? null;
     } catch {
