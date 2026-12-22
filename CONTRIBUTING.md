@@ -23,7 +23,7 @@ Use Node.js 22 or later. No install or build step is needed. Load the repository
 - For scraping, rendering or UI changes, run `npm run test:e2e` with a compatible Chrome binary. Set `CHROME_PATH` outside the default macOS installation. The test uses synthetic scores and downloads real song data and artwork. Report skipped checks and failures.
 - Keep translations and placeholders aligned. Verify affected regions, language selection, PNG and JSON exports, and error messages where applicable.
 - Keep permissions narrow. Explain new hosts, storage or data flows and update [the privacy policy](PRIVACY.md). Never commit cookies, account data, personal exports, real player screenshots or signing keys.
-- CI checks JavaScript syntax, version consistency, tracked extension entry points and unit tests. Wait for checks to pass before merging.
+- CI checks JavaScript syntax, version consistency, tracked extension entry points, unit tests and the end-to-end test. Wait for checks to pass before merging.
 
 ## Releases
 

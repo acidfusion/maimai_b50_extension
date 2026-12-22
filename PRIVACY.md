@@ -14,6 +14,6 @@ The extension downloads song metadata and the selected jacket images from the ar
 
 ## Your controls
 
-Close the browser completely to clear session results. Downloaded PNG and JSON files may contain identifying player information. They remain on your device until you delete them. Review files before sharing them. The developer does not sell your data or use it for advertising.
+Close the browser completely to clear session results. Saved or copied images and JSON files may contain identifying player information. Saved files remain on your device until you delete them. Review files before sharing them. The developer does not sell your data or use it for advertising.
 
 For privacy questions, contact the [project maintainer](https://github.com/acidfusion). Do not post account details or private scores in public issues.

@@ -4,11 +4,15 @@ const DATA_ROOT = 'https://dp4p6x0xfi5o9.cloudfront.net/maimai';
 const NEW_VERSION_COUNT = 2;
 
 export async function fetchSongData() {
-  const response = await fetch(`${DATA_ROOT}/data.json`);
-  if (!response.ok) {
-    throw Object.assign(new Error('errorSongs'), { i18nKey: 'errorSongs', params: { status: response.status } });
+  const fail = (i18nKey, params) => Object.assign(new Error(i18nKey), { i18nKey, params });
+  let response;
+  try {
+    response = await fetch(`${DATA_ROOT}/data.json`, { signal: AbortSignal.timeout(60_000) });
+    if (response.ok) return await response.json();
+  } catch {
+    throw fail('errorSongsNetwork'); // 断网、超时或下载中断
   }
-  return response.json();
+  throw fail('errorSongs', { status: response.status });
 }
 
 export const coverUrl = (imageName) => `${DATA_ROOT}/img/cover/${imageName}`;

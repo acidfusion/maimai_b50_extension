@@ -50,7 +50,7 @@ export function renderB50(canvas, b50, covers, t) {
     });
     y += gridHeight(section.charts.length) + 20;
   }
-  write(ctx, t('credit'), WIDTH / 2, height - 36, {
+  write(ctx, t(b50.source === 'demo' ? 'demoCredit' : 'credit'), WIDTH / 2, height - 36, {
     size: 15, align: 'center', color: 'rgb(255 255 255 / .65)',
   });
 }

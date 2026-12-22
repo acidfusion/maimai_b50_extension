@@ -173,6 +173,10 @@ async function run({ region, host, hasTargets }) {
   assert.equal(source, hasTargets ? 'official' : 'calculated');
   assert.match(finished, /matches maimai DX NET/); // 默认英文，且总分一致
   assert.deepEqual(warnings, []);
+  assert.match(
+    await evaluate(result, `document.getElementById('source').textContent`),
+    hasTargets ? /official/ : /calculated/,
+  );
 
   const save = async (name) => {
     const png = await evaluate(result, `document.getElementById('canvas').toDataURL('image/png').split(',')[1]`);
@@ -188,7 +192,7 @@ async function run({ region, host, hasTargets }) {
     evaluate(result, `(() => { const s = document.getElementById('language'); s.value = '${code}'; s.dispatchEvent(new Event('change')); })()`);
   await switchTo('ja');
   assert.match(await status(), /一致しました/);
-  assert.equal(await evaluate(result, `document.getElementById('save-png').textContent`), '画像を保存');
+  assert.equal(await evaluate(result, `document.getElementById('save-png').textContent`), 'PNG を保存');
   assert.notEqual(await save(`demo-${region}-ja`), english);
   await waitFor('保存语言', () => evaluate(result, `chrome.storage.local.get('language').then((v) => v.language === 'ja')`));
   if (region === 'intl') {
@@ -197,10 +201,56 @@ async function run({ region, host, hasTargets }) {
     await waitFor('弹窗语言', () => evaluate(popup, `document.querySelector('a')?.textContent === '海外版'`));
     const popupShot = await send('Page.captureScreenshot', { clip: { x: 0, y: 0, width: 282, height: 260, scale: 2 } }, popup);
     await writeFile(join(ROOT, 'output/popup.png'), Buffer.from(popupShot.data, 'base64'));
+    await runDemo(popup);
   }
   await switchTo('en');
   await waitFor('还原语言', () => evaluate(result, `chrome.storage.local.get('language').then((v) => v.language === 'en')`));
   await send('Target.closeTarget', { targetId: target.targetId });
+}
+
+/** 在弹窗里输入 15325 打开 demo，检查出图、JPEG 下载和复制。 */
+async function runDemo(popup) {
+  for (const key of '15325') {
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key, text: key }, popup);
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key }, popup);
+  }
+  const { targetId } = await waitFor('demo 页', async () =>
+    (await send('Target.getTargets')).targetInfos.find((t) => t.url.endsWith('/src/result.html#15325')),
+  );
+  const demo = await attach(targetId);
+  const read = (expression) => evaluate(demo, expression);
+  await waitFor('demo 出图', () => read(`document.getElementById('save-jpeg')?.disabled === false`));
+  assert.match(await read(`document.getElementById('status').textContent`), /15325/);
+  assert.equal(await read(`document.querySelectorAll('#warnings li').length`), 0); // 曲绘也全部下载成功
+  assert.equal(await read(`document.getElementById('source').hidden`), true);
+
+  const saved = await read(`(async () => {
+    const original = HTMLAnchorElement.prototype.click;
+    try {
+      const file = await new Promise((ok) => {
+        HTMLAnchorElement.prototype.click = function () { ok({ name: this.download, url: this.href }); };
+        document.getElementById('save-jpeg').click();
+      });
+      const blob = await (await fetch(file.url)).blob();
+      return { name: file.name, type: blob.type, size: blob.size };
+    } finally { HTMLAnchorElement.prototype.click = original; }
+  })()`);
+  console.log('demo', saved);
+  assert.equal(saved.name, 'maimai_b50_demo_15325.jpg');
+  assert.equal(saved.type, 'image/jpeg');
+
+  // 剪贴板写入需要页面有焦点和用户手势；这里替换 write，避免覆盖本机剪贴板
+  const copied = await read(`(async () => {
+    let item;
+    navigator.clipboard.write = async ([value]) => { item = value; await value.getType('image/png'); };
+    document.getElementById('copy').click();
+    while (!item) await new Promise((r) => setTimeout(r, 50));
+    return (await item.getType('image/png')).type;
+  })()`);
+  assert.equal(copied, 'image/png');
+  const shot = await send('Page.captureScreenshot', {}, demo);
+  await writeFile(join(ROOT, 'output/result-page-demo.png'), Buffer.from(shot.data, 'base64'));
+  await send('Target.closeTarget', { targetId });
 }
 
 try {

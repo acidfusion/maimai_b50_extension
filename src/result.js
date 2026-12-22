@@ -19,6 +19,9 @@ function draw() {
   if (!state.covers) return;
   renderB50($('canvas'), state.b50, state.covers, t);
   $('canvas').hidden = false;
+  const sourceKey = { official: 'sourceOfficial', calculated: 'sourceCalculated' }[state.b50.source];
+  $('source').textContent = sourceKey ? t(sourceKey) : '';
+  $('source').hidden = !sourceKey;
   const items = state.b50.warnings.map(({ key, params }) =>
     Object.assign(document.createElement('li'), { textContent: t(key, params) }),
   );
@@ -52,6 +55,36 @@ function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+const canvasBlob = (type, quality) =>
+  new Promise((resolve, reject) =>
+    $('canvas').toBlob((blob) => (blob ? resolve(blob) : reject(new Error('toBlob failed'))), type, quality),
+  );
+
+/** 复制 PNG 到剪贴板（剪贴板不支持 JPEG），结果短暂显示在按钮上。 */
+async function copyImage() {
+  let key = 'copied';
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasBlob('image/png') })]);
+  } catch (error) {
+    console.error('[B50]', error);
+    key = 'copyFailed';
+  }
+  $('copy').textContent = t(key);
+  setTimeout(() => ($('copy').textContent = t('copyImage')), 2000);
+}
+
+async function loadScores() {
+  const { b50: scraped, b50TabId } = await chrome.storage.session.get(['b50', 'b50TabId']);
+  if (!scraped) return null;
+
+  showStatus('loadingSongs');
+  const index = buildIndex(await fetchSongData(), scraped.region);
+  await resolveJackets(scraped.charts, index, (positions) =>
+    chrome.tabs.sendMessage(b50TabId, { type: 'b50:jackets', scrapedAt: scraped.scrapedAt, positions }),
+  );
+  return buildB50(scraped, index);
+}
+
 async function main() {
   const language = await setupLanguageSelect($('language'), (selected) => {
     t = translator(selected);
@@ -60,25 +93,30 @@ async function main() {
   t = translator(language);
   showStatus('preparing');
 
-  const { b50: scraped, b50TabId } = await chrome.storage.session.get(['b50', 'b50TabId']);
-  if (!scraped) return showStatus('noData');
-
-  showStatus('loadingSongs');
-  const index = buildIndex(await fetchSongData(), scraped.region);
-  await resolveJackets(scraped.charts, index, (positions) =>
-    chrome.tabs.sendMessage(b50TabId, { type: 'b50:jackets', scrapedAt: scraped.scrapedAt, positions }),
-  );
-  const b50 = buildB50(scraped, index);
+  const demo = location.hash === '#15325';
+  const b50 = demo ? (await import('./lib/demo.js')).buildDemo() : await loadScores();
+  if (!b50) return showStatus('noData');
   showStatus('loadingCovers');
   Object.assign(state, { b50, covers: await loadCovers(b50) });
-  showStatus(b50.player.rating === b50.total ? 'doneMatched' : 'done', { total: b50.total });
+  if (demo) showStatus('demoDone', { total: b50.total });
+  else showStatus(b50.player.rating === b50.total ? 'doneMatched' : 'done', { total: b50.total });
   draw();
 
-  const basename = `maimai_b50_${new Date(b50.scrapedAt).toLocaleDateString('sv-SE')}`;
-  $('save-png').onclick = () => $('canvas').toBlob((blob) => download(blob, `${basename}.png`));
+  const basename = demo ? 'maimai_b50_demo_15325' : `maimai_b50_${new Date(b50.scrapedAt).toLocaleDateString('sv-SE')}`;
+  const saveImage = (extension, type, quality) => async () => {
+    try {
+      download(await canvasBlob(type, quality), `${basename}.${extension}`);
+    } catch (error) {
+      console.error('[B50]', error);
+      showStatus('failed', { message: error.message });
+    }
+  };
+  $('save-png').onclick = saveImage('png', 'image/png');
+  $('save-jpeg').onclick = saveImage('jpg', 'image/jpeg', 0.92);
+  $('copy').onclick = copyImage;
   $('save-json').onclick = () =>
     download(new Blob([JSON.stringify(b50, null, 2)], { type: 'application/json' }), `${basename}.json`);
-  $('save-png').disabled = $('save-json').disabled = false;
+  for (const id of ['save-png', 'save-jpeg', 'save-json', 'copy']) $(id).disabled = false;
 }
 
 main().catch((error) => {

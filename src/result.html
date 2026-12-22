@@ -8,10 +8,15 @@
   </head>
   <body>
     <header>
-      <p id="status" role="status"></p>
+      <div>
+        <p id="status" role="status"></p>
+        <p id="source" hidden></p>
+      </div>
       <div>
         <label><span data-i18n="language"></span> <select id="language"></select></label>
         <button id="save-json" type="button" class="secondary" data-i18n="saveJson" disabled></button>
+        <button id="copy" type="button" class="secondary" data-i18n="copyImage" disabled></button>
+        <button id="save-jpeg" type="button" data-i18n="saveJpeg" disabled></button>
         <button id="save-png" type="button" data-i18n="savePng" disabled></button>
       </div>
     </header>

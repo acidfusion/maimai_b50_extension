@@ -20,13 +20,13 @@ Requires Chrome 111 or later. There is no build step and no dependency.
 
 1. Log in to maimai DX NET: [International](https://maimaidx-eng.com/maimai-mobile/home/) or [Japan](https://maimaidx.jp/maimai-mobile/home/). The extension icon has both links.
 2. Press the **B50** button at the bottom left of the page.
-3. Save the image, or export the data as JSON, from the page that opens.
+3. On the page that opens, save the image as PNG or JPEG (smaller), copy it, or export the data as JSON.
 
 The interface and the image are in English by default. You can switch to 日本語 or 简体中文 on the result page or from the extension icon.
 
 ## How it works
 
-1. **Chart selection**: the official "Songs for Rating" page is used when your account can open it. Otherwise (it is not part of the free course in Japan), scores from all five difficulties are read, rated and ranked by the extension.
+1. **Chart selection**: the official "Songs for Rating" page is used when your account can open it. Otherwise (it is not part of the free course in Japan), scores from all five difficulties are read, rated and ranked by the extension. The result page shows which one was used.
 2. **FC, Sync and DX score** come from the score list of each difficulty.
 3. **Chart constants and jackets**: the official site does not show exact constants, so they come from [arcade-songs](https://arcade-songs.zetaraku.dev/), using the values for your region.
 4. **Rating**: `floor(constant × min(achievement, 100.5%) × factor)`, plus 1 for AP / AP+. The factor table is in [`src/lib/rating.js`](src/lib/rating.js) and was taken from the [Gamerch wiki](https://gamerch.com/maimai/533647).
